@@ -1,0 +1,3 @@
+# Bản MSVC: gói sẵn thư viện C vào exe để máy sạch không cần cài "Visual C++ Redistributable".
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]
