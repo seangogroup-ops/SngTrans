@@ -1,0 +1,80 @@
+name: Build Windows exe
+on:
+  push:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Số phiên bản muốn phát hành, ví dụ 2.1.0 (để trống = chỉ build thử, không đăng)"
+        required: false
+        default: ""
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Lay so phien ban
+        id: ver
+        shell: pwsh
+        run: |
+          $v = "2.0.0"; $release = "false"
+          $input = "${{ github.event.inputs.version }}".Trim().TrimStart("v")
+          if ($input -ne "") { $v = $input; $release = "true" }
+          elseif ("${{ github.ref }}" -like "refs/tags/v*") { $v = "${{ github.ref_name }}".TrimStart("v"); $release = "true" }
+          "v=$v" >> $env:GITHUB_OUTPUT
+          "release=$release" >> $env:GITHUB_OUTPUT
+
+      - name: Ghi so phien ban vao ma nguon (Cargo.toml va app.rc)
+        shell: pwsh
+        run: |
+          $v = "${{ steps.ver.outputs.v }}"
+          $n = (($v.Split(".") + @("0","0","0","0"))[0..3]) -join ","
+          $toml = Get-Content Cargo.toml -Raw
+          $toml = ([regex]::new('(?m)^version = "[^"]*"')).Replace($toml, "version = `"$v`"", 1)   # chi dong version cua goi, khong dung toi cac dong khac
+          Set-Content Cargo.toml $toml -NoNewline
+          $rc = Get-Content app.rc -Raw
+          $rc = $rc -replace 'FILEVERSION [0-9,]+', "FILEVERSION $n" -replace 'PRODUCTVERSION [0-9,]+', "PRODUCTVERSION $n"
+          $rc = $rc -replace '"FileVersion", "[^"]*"', "`"FileVersion`", `"$v`"" -replace '"ProductVersion", "[^"]*"', "`"ProductVersion`", `"$v`""
+          Set-Content app.rc $rc -NoNewline
+
+      - name: Kiem thu phan loi (cargo test)
+        run: cargo test --release
+
+      - name: Build SngTrans.exe
+        run: cargo build --release
+
+      - name: Dat ten file va tao ma SHA256
+        shell: pwsh
+        run: |
+          # Ban .NET cu tu choi file < 1.000.000 byte khi tu cap nhat. Don vai tram KB (phan thua nam sau file, Windows bo qua)
+          # de may dang chay ban cu van tu len duoc ban nay. Co the bo buoc don neu khong con nguoi dung ban cu.
+          $min = 1048576
+          New-Item -ItemType Directory -Force dist | Out-Null
+          foreach ($n in "SngTrans.exe", "SngTrans-nhe.exe") {   # SngTrans-nhe.exe: cung mot file, de ban cu loai "nhe" cung tim thay
+            Copy-Item target/release/SngTrans.exe $n
+            $fi = Get-Item $n
+            if ($fi.Length -lt $min) { $fs = [IO.File]::OpenWrite($fi.FullName); $fs.SetLength($min); $fs.Close() }
+            $h = (Get-FileHash $n -Algorithm SHA256).Hash.ToLower()
+            "$h  $n" | Out-File -Encoding ascii "$n.sha256"
+          }
+          Copy-Item SngTrans.exe dist/SngTrans.exe
+          Get-Item SngTrans.exe | Select-Object Name, Length
+
+      - uses: actions/upload-artifact@v4
+        with: { name: SngTrans, path: dist/SngTrans.exe }
+
+      - name: Dang Release (app tren may nguoi dung se tu bao cap nhat)
+        if: steps.ver.outputs.release == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.ver.outputs.v }}
+          target_commitish: ${{ github.sha }}
+          name: SngTrans v${{ steps.ver.outputs.v }}
+          generate_release_notes: true
+          files: |
+            SngTrans.exe
+            SngTrans.exe.sha256
+            SngTrans-nhe.exe
+            SngTrans-nhe.exe.sha256
