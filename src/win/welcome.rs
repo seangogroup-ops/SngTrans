@@ -22,6 +22,7 @@ use super::gfx::{self, rect as rc};
 use super::{anim, native};
 use crate::hotkey;
 use crate::i18n::tr;
+use crate::log;
 
 const WM_MOUSELEAVE: u32 = 0x02A3; // crate windows không có sẵn; khai báo như settings_ui / card
 
@@ -320,13 +321,15 @@ fn repaint(hwnd: HWND) {
 // ---------------------------------------------------------------- tạo và chạy
 
 /// Hiện màn chào mừng và chờ đến khi người dùng đóng. `hotkey` / `toggle` là hai phím tắt hiện hành.
-pub fn show(hotkey: &str, toggle: &str) {
+/// Trả về `true` nếu thẻ đã hiện (và đã được đóng), `false` nếu không dựng được cửa sổ (đã ghi nhật ký lý do).
+pub fn show(hotkey: &str, toggle: &str) -> bool {
     if cur().is_some() {
-        return; // đang hiện rồi
+        return true; // đang hiện rồi
     }
     unsafe {
-        let Some(hwnd) = create(hotkey, toggle) else { return };
-        let Some(win) = cur() else { return };
+        let Some(hwnd) = create(hotkey, toggle) else { return false };
+        let Some(win) = cur() else { return false };
+        log::info("đã hiện màn hướng dẫn");
         let mut msg = MSG::default();
         while !win.done.get() {
             let r = GetMessageW(&mut msg, None, 0, 0);
@@ -344,6 +347,8 @@ pub fn show(hotkey: &str, toggle: &str) {
         }
     }
     WIN.with(|w| *w.borrow_mut() = None);
+    log::info("đã đóng màn hướng dẫn");
+    true
 }
 
 unsafe fn create(hotkey: &str, toggle: &str) -> Option<HWND> {
@@ -383,10 +388,15 @@ unsafe fn create(hotkey: &str, toggle: &str) -> Option<HWND> {
     let x = wa.0 + ((wa.2 - wa.0) - geo.w) / 2;
     let y = wa.1 + ((wa.3 - wa.1) - geo.h) / 2;
     let title = native::to_wide(tr("Chào mừng đến với SngTrans", "Welcome to SngTrans"));
-    let hwnd = CreateWindowExW(
+    let hwnd = match CreateWindowExW(
         WS_EX_APPWINDOW, class, PCWSTR(title.as_ptr()), WS_POPUP, x, y, geo.w, geo.h, None, None, Some(hinst.into()), None,
-    )
-    .ok()?;
+    ) {
+        Ok(h) => h,
+        Err(e) => {
+            log::error("không tạo được cửa sổ hướng dẫn", Some(&e));
+            return None;
+        }
+    };
 
     // Win11: DWM tự bo góc (8px) và vẽ viền; Win10: cắt vùng bo góc lớn hơn
     let win11 = native::is_win11();

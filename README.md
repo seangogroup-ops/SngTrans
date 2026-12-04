@@ -60,7 +60,7 @@ Tham số khác: `--debug` (in nhật ký ra cửa sổ lệnh), `--settings` (l
 ## Khác với bản C#
 - Giao diện vẽ tay giống bản cũ: hộp Cài đặt (thanh bên, thẻ trắng bo góc, công tắc), thẻ dịch (viên ngôn ngữ có cờ, khung chờ có vệt sáng,
   chú thích khi rê chuột), hộp chọn ngôn ngữ (ô tìm, cờ, mã, điều khiển bằng bàn phím) và menu khay nền trắng.
-- Màn **hướng dẫn lần đầu** (`src/win/welcome.rs`) là MỘT thẻ trắng bo góc, khoảng 660 x 350 px ở 100%: hai cột phím tắt (số 1 = dịch ngay, số 2 = bật/tắt tự dịch; phím hiện đúng theo phím người dùng đã đặt) và nút **Tiếp tục**. Hiện một lần cho mỗi phiên bản (lần đầu tải về hoặc sau khi cập nhật); đóng thẻ xong mới mở Cài đặt. Enter, Space hoặc Esc cũng đóng thẻ, kéo vùng trống để di chuyển. Số đo khai báo ở đầu file, chỉnh tại đó.
+- Màn **hướng dẫn lần đầu** (`src/win/welcome.rs`) là MỘT thẻ trắng bo góc, khoảng 660 x 350 px ở 100%: hai cột phím tắt (số 1 = dịch ngay, số 2 = bật/tắt tự dịch; phím hiện đúng theo phím người dùng đã đặt) và nút **Tiếp tục**. Hiện một lần cho mỗi phiên bản (lần đầu tải về hoặc sau khi cập nhật); đóng thẻ xong mới mở Cài đặt. **Muốn xem lại:** thoát app, mở `%APPDATA%\SngTrans\settings.json`, đặt `"seen_guide": ""`, rồi mở lại app. Lưu ý: nếu một bản SngTrans khác còn chạy ở khay, mở file `.exe` mới chỉ đưa hộp Cài đặt của bản đó lên (không hiện hướng dẫn); hãy **Thoát** bản cũ trước. Nếu thẻ không dựng được, lý do nằm trong `%APPDATA%\SngTrans\sngtrans.log` (dòng `không tạo được cửa sổ hướng dẫn`) và lần mở sau app sẽ thử lại. Enter, Space hoặc Esc cũng đóng thẻ, kéo vùng trống để di chuyển. Số đo khai báo ở đầu file, chỉnh tại đó.
 - Thẻ dịch chưa hỗ trợ bôi đen/chép từng đoạn chữ bên trong thẻ. Cách chép: nút Sao chép (bản dịch) hoặc **nhấp đúp vào dòng câu gốc** ở đầu thẻ (chép câu gốc, chữ đổi sang xanh lá ~1,3 giây để báo đã chép).
 - Dịch, ghi chú, đọc to, cập nhật, phím tắt, khôi phục clipboard: giữ nguyên hành vi.
 
@@ -87,6 +87,6 @@ chia đoạn theo hệ chữ, đảo chiều tự động, dự phòng khi bị 
 kiểm SHA256/phiên bản/chọn file cập nhật, thứ tự endpoint khi một endpoint hỏng, dịch nhiều khúc song song (không quá 4 khúc cùng lúc), bộ nhớ đệm LRU, câu lẫn Việt-Anh khi nguồn trùng đích (gom câu, dịch vòng song song, cả hai chiều)... (bản này kiểm thử cả hai chiều "tự đảo chiều" mà bản C# chưa có).
 
 ## Cấu trúc mã
-- `src/` (lõi, không phụ thuộc Windows): `translate.rs`, `settings.rs`, `langs.rs`, `i18n.rs`, `hotkey.rs`, `click.rs`, `tts_text.rs`, `update.rs`, `log.rs`, `layout.rs` (tính độ rộng hai viên ngôn ngữ)
+- `src/` (lõi, không phụ thuộc Windows): `translate.rs`, `settings.rs`, `langs.rs`, `i18n.rs`, `hotkey.rs`, `click.rs`, `tts_text.rs`, `update.rs`, `log.rs`
 - `src/win/` (chỉ biên dịch trên Windows): `native.rs` (clipboard, Ctrl+C, đăng ký khởi động...), `watcher.rs` (hook chuột/phím),
   `http.rs` (WinHTTP), `gfx.rs` (vẽ GDI/GDI+), `flags.rs` (cờ quốc gia), `popup.rs` (hộp chọn ngôn ngữ, menu khay), `tips.rs` (chú thích), `card.rs` (thẻ dịch), `settings_ui.rs` (hộp Cài đặt), `tts.rs`, `updater.rs`, `app.rs` (khay, phím tắt, nối mọi thứ)

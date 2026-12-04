@@ -1,7 +1,10 @@
 //! Kiểm tra và cài bản mới từ GitHub Releases (không cần sửa code mỗi lần cập nhật).
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
+
+use windows::core::{PCWSTR, PWSTR};
+use windows::Win32::Foundation::CloseHandle;
+use windows::Win32::System::Threading::{CreateProcessW, PROCESS_CREATION_FLAGS, PROCESS_INFORMATION, STARTUPINFOW};
 
 use super::{http, native};
 use crate::log;
@@ -28,6 +31,36 @@ fn with_suffix(p: &Path, suffix: &str) -> PathBuf {
     let mut s = p.as_os_str().to_owned();
     s.push(suffix);
     PathBuf::from(s)
+}
+
+/// Mở `exe` với tham số `--after-update`, thư mục làm việc là thư mục chứa exe. Gọi thẳng `CreateProcessW` thay cho
+/// `std::process::Command` (bộ máy của `Command` kéo theo ~47 KB (đã đo) mã mà app chỉ dùng đúng một lần này).
+fn spawn_after_update(exe: &Path) -> Result<(), String> {
+    let app = exe.to_string_lossy().into_owned();
+    let dir = exe.parent().unwrap_or(Path::new(".")).to_string_lossy().into_owned();
+    let app_w = native::to_wide(&app);
+    let dir_w = native::to_wide(&dir);
+    let mut cmd_w = native::to_wide(&format!("\"{}\" --after-update", app)); // CreateProcessW có thể sửa chuỗi này nên phải là bản ghi được
+    let si = STARTUPINFOW { cb: std::mem::size_of::<STARTUPINFOW>() as u32, ..Default::default() };
+    let mut pi = PROCESS_INFORMATION::default();
+    unsafe {
+        CreateProcessW(
+            PCWSTR(app_w.as_ptr()),
+            Some(PWSTR(cmd_w.as_mut_ptr())),
+            None,
+            None,
+            false,
+            PROCESS_CREATION_FLAGS(0),
+            None,
+            PCWSTR(dir_w.as_ptr()),
+            &si,
+            &mut pi,
+        )
+        .map_err(|e| e.to_string())?;
+        let _ = CloseHandle(pi.hThread);
+        let _ = CloseHandle(pi.hProcess);
+    }
+    Ok(())
 }
 
 /// Tải bản mới, thay exe đang chạy (Windows cho đổi tên exe đang chạy) rồi mở bản mới.
@@ -59,11 +92,7 @@ pub fn apply(info: &UpdateInfo) -> bool {
             let _ = std::fs::rename(&old, &exe); // lỗi thì trả lại bản cũ
             return Err(e.to_string());
         }
-        Command::new(&exe)
-            .arg("--after-update")
-            .current_dir(exe.parent().unwrap_or(std::path::Path::new(".")))
-            .spawn()
-            .map_err(|e| e.to_string())?;
+        spawn_after_update(&exe)?;
         log::info(&format!("đã cập nhật lên {}, mở bản mới", info.tag));
         Ok(())
     })();

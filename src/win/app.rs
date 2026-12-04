@@ -640,12 +640,19 @@ fn enable_boot_by_default() {
 fn show_guide_if_new() -> bool {
     let cur = update::Version::current().short();
     let s = settings();
-    if s.data().seen_guide == cur {
+    let prev = s.data().seen_guide;
+    if prev == cur {
+        log::info(&format!("bỏ qua màn hướng dẫn: phiên bản {} đã xem rồi", cur));
         return false;
     }
     s.update(|d| d.seen_guide = cur.clone());
     // màn chào mừng tự vẽ (thẻ hai cột phím tắt + nút Tiếp tục); đóng xong hàm mới trả về
-    welcome::show(&s.hotkey(), &s.toggle_hotkey());
+    if !welcome::show(&s.hotkey(), &s.toggle_hotkey()) {
+        // không dựng được cửa sổ: bỏ dấu "đã xem" để lần mở sau thử lại, đừng để người dùng không bao giờ thấy hướng dẫn
+        log::error("không hiện được màn hướng dẫn, sẽ thử lại lần mở sau", None);
+        s.update(|d| d.seen_guide = prev.clone());
+        return false;
+    }
     unsafe {
         SetTimer(Some(main_hwnd()), T_TRIM, 4000, None);
     }

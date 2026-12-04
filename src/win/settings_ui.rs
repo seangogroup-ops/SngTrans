@@ -143,7 +143,8 @@ struct Dlg {
     boot: bool,
     edit: HWND,
     edit_brush: HBRUSH,
-    all_vocab: Vec<VocabItem>,
+    /// Tổng số ghi chú (chỉ giữ con số này; danh sách đầy đủ bị bỏ ngay sau khi lọc để không chiếm RAM lúc hộp còn mở).
+    vocab_total: usize,
     shown: Vec<VocabItem>,
     vocab_stamp: (u128, u64),
     copied_ts: Option<i64>,
@@ -267,12 +268,11 @@ fn create(settings: Arc<Settings>, welcome: bool, page: usize) {
         let mut d = Dlg {
             hwnd, settings, s, welcome, page: 0, hover: None, pressed: None, tracking: false, hits: Vec::new(),
             scroll: [0; 3], content_h: [0; 3], capture: None, hint: String::new(), boot: native::is_autostart(),
-            edit, edit_brush: CreateSolidBrush(gfx::colorref(FIELD)), all_vocab: Vec::new(), shown: Vec::new(),
+            edit, edit_brush: CreateSolidBrush(gfx::colorref(FIELD)), vocab_total: 0, shown: Vec::new(),
             vocab_stamp: (0, 0), copied_ts: None, email_copied: false, min_outer,
             tips: Tips::new(hwnd, (320.0 * s).round() as i32),
         };
-        d.refresh_vocab(true);
-        d.show_page(page.min(2));
+        d.show_page(page.min(2)); // trang Ghi chú tự đọc danh sách trong show_page; các trang khác không cần đọc file ghi chú
         DLG.with(|x| *x.borrow_mut() = Some(d));
         with(|d| {
             d.place_edit();
@@ -428,10 +428,10 @@ impl Dlg {
             return;
         }
         self.vocab_stamp = stamp;
-        self.all_vocab = self.settings.vocab();
+        let all = self.settings.vocab();
+        self.vocab_total = all.len();
         let q = langs::plain(self.read_search().trim());
-        self.shown = self
-            .all_vocab
+        self.shown = all
             .iter()
             .filter(|v| q.is_empty() || langs::plain(&v.text).contains(&q) || langs::plain(&v.translation).contains(&q))
             .take(150)
@@ -942,7 +942,7 @@ impl Dlg {
 
             let ry = g.tools_y;
             let rh = self.px(30.0);
-            let total = self.all_vocab.len();
+            let total = self.vocab_total;
             let q = self.read_search();
             let unit = tr("ghi chú", "notes");
             let count = if q.trim().is_empty() { format!("{} {}", total, unit) } else { format!("{}/{} {}", self.shown.len(), total, unit) };
